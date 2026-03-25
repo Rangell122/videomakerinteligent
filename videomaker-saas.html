@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Videomaker Inteligente – Calculadora de Precificação</title>
+<meta name="description" content="Calcule preços de produção de vídeo com facilidade. Gerencie orçamentos, clientes fixos e resultados mensais."/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- Firebase v9 compat (CDN) -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<style>
+/* ======================================
+   VARIABLES & RESET
+====================================== */
+:root{
+  --blue:#2563eb;--blue-light:#3b82f6;--blue-dark:#1d4ed8;
+  --indigo:#4f46e5;--purple:#7c3aed;--pink:#ec4899;
+  --green:#10b981;--green-dark:#059669;
+  --amber:#f59e0b;--red:#ef4444;--cyan:#06b6d4;
+  --gray-50:#f8fafc;--gray-100:#f1f5f9;--gray-200:#e2e8f0;
+  --gray-300:#cbd5e1;--gray-400:#94a3b8;--gray-500:#64748b;
+  --gray-600:#475569;--gray-700:#334155;--gray-800:#1e293b;--gray-900:#0f172a;
+  --white:#ffffff;
+  --font-display:'Syne',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+  --radius:.75rem;--radius-lg:1rem;--radius-xl:1.25rem;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.08);
+  --shadow:0 4px 16px rgba(0,0,0,.1);
+  --shadow-lg:0 12px 40px rgba(0,0,0,.15);
+  --transition:.18s ease;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px;scroll-behavior:smooth}
+body{font-family:var(--font-body);background:var(--gray-50);color:var(--gray-800);min-height:100vh;line-height:1.6}
+button{cursor:pointer;font-family:inherit;border:none;background:none}
+input,select,textarea{font-family:inherit}
+a{text-decoration:none;color:inherit}
+.hidden{display:none!important}
+
+/* ======================================
+   AUTH SCREEN
+====================================== */
+#auth-screen{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#0f172a 100%);
+  position:relative;overflow:hidden;
+}
+#auth-screen::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(37,99,235,.35),transparent),
+             radial-gradient(ellipse 60% 60% at 90% 80%,rgba(124,58,237,.2),transparent),
+             radial-gradient(ellipse 50% 50% at 10% 90%,rgba(236,72,153,.15),transparent);
+}
+.auth-dots{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.auth-dots::before{
+  content:'';position:absolute;inset:-50%;
+  background-image:radial-gradient(circle,rgba(255,255,255,.06) 1px,transparent 1px);
+  background-size:32px 32px;
+}
+.auth-card{
+  position:relative;z-index:1;width:100%;max-width:440px;margin:1rem;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  border-radius:1.5rem;padding:2.5rem;
+  backdrop-filter:blur(20px);
+  box-shadow:0 24px 80px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.auth-logo{display:flex;align-items:center;gap:.75rem;margin-bottom:2rem;justify-content:center}
+.auth-logo svg{width:44px;height:44px}
+.auth-logo-text{font-family:var(--font-display);font-size:1.1rem;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1.2}
+.auth-logo-sub{font-size:.7rem;color:rgba(255,255,255,.5);font-weight:400;display:block}
+.auth-tabs{display:flex;background:rgba(255,255,255,.06);border-radius:var(--radius);padding:4px;margin-bottom:1.75rem;gap:4px}
+.auth-tab{flex:1;padding:.55rem;font-family:var(--font-display);font-size:.85rem;font-weight:700;color:rgba(255,255,255,.5);border-radius:calc(var(--radius) - 2px);transition:var(--transition);text-align:center}
+.auth-tab.active{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.4)}
+.auth-label{display:block;font-size:.78rem;font-weight:600;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.45rem}
+.auth-input{
+  width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+  border-radius:var(--radius);padding:.8rem 1rem;color:#fff;font-size:.95rem;
+  transition:var(--transition);margin-bottom:1rem;
+}
+.auth-input::placeholder{color:rgba(255,255,255,.3)}
+.auth-input:focus{outline:none;border-color:var(--blue-light);background:rgba(255,255,255,.1);box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+.auth-btn{
+  width:100%;padding:.9rem;background:linear-gradient(135deg,var(--blue),var(--indigo));
+  color:#fff;border-radius:var(--radius);font-family:var(--font-display);font-size:.95rem;font-weight:700;
+  letter-spacing:.02em;transition:var(--transition);margin-top:.25rem;
+  box-shadow:0 4px 16px rgba(37,99,235,.35);
+}
+.auth-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(37,99,235,.45)}
+.auth-btn:active{transform:translateY(0)}
+.auth-btn:disabled{opacity:.6;pointer-events:none}
+.auth-divider{display:flex;align-items:center;gap:1rem;margin:1.25rem 0;color:rgba(255,255,255,.25);font-size:.8rem}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.1)}
+.auth-google{
+  width:100%;padding:.8rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+  color:#fff;border-radius:var(--radius);font-size:.9rem;font-weight:600;
+  display:flex;align-items:center;justify-content:center;gap:.65rem;transition:var(--transition);
+}
+.auth-google:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25)}
+.auth-msg{font-size:.82rem;text-align:center;margin-top:1rem;min-height:20px}
+.auth-msg.error{color:#fca5a5}
+.auth-msg.success{color:#6ee7b7}
+.auth-footer-text{font-size:.75rem;color:rgba(255,255,255,.3);text-align:center;margin-top:1.5rem;line-height:1.5}
+
+/* ======================================
+   SPLASH
+====================================== */
+#splash-screen{
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;background:linear-gradient(135deg,#0f172a,#1e3a5f);
+  transition:opacity .5s ease,transform .5s ease;
+}
+#splash-screen.out{opacity:0;pointer-events:none}
+.cube-wrap{width:80px;height:80px;perspective:200px;margin-bottom:1.5rem}
+.cube{width:100%;height:100%;transform-style:preserve-3d;animation:spin 2.5s linear infinite}
+.cube-face{position:absolute;inset:0;border:2px solid rgba(59,130,246,.6);border-radius:8px;background:rgba(37,99,235,.12)}
+.cube-front {transform:translateZ(40px)}
+.cube-back  {transform:translateZ(-40px)rotateY(180deg)}
+.cube-right {transform:rotateY(90deg)translateZ(40px)}
+.cube-left  {transform:rotateY(-90deg)translateZ(40px)}
+.cube-top   {transform:rotateX(90deg)translateZ(40px)}
+.cube-bottom{transform:rotateX(-90deg)translateZ(40px)}
+@keyframes spin{to{transform:rotateY(360deg)rotateX(360deg)}}
+.splash-icon{width:80px;height:80px;margin-bottom:1rem;animation:float 2s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.splash-title{font-family:var(--font-display);font-size:1.6rem;font-weight:800;color:#fff;letter-spacing:.08em;margin-bottom:.35rem;text-align:center}
+.splash-subtitle{font-size:.9rem;color:rgba(255,255,255,.55);margin-bottom:1.5rem;text-align:center}
+#skip-btn{padding:.55rem 1.4rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.7);border-radius:2rem;font-size:.82rem;transition:var(--transition)}
+#skip-btn:hover{background:rgba(255,255,255,.18)}
+
+/* ======================================
+   APP LAYOUT
+====================================== */
+#app{display:none}
+.app-topbar{
+  position:sticky;top:0;z-index:100;
+  background:rgba(255,255,255,.85);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--gray-200);
+  padding:.75rem 1.5rem;display:flex;align-items:center;justify-content:space-between;
+}
+.topbar-brand{display:flex;align-items:center;gap:.65rem}
+.topbar-brand svg{width:36px;height:36px}
+.topbar-brand-text{font-family:var(--font-display);font-size:.95rem;font-weight:800;color:var(--gray-900);letter-spacing:-.01em;line-height:1.2}
+.topbar-brand-sub{font-size:.65rem;color:var(--gray-400);font-weight:400;display:block}
+.topbar-right{display:flex;align-items:center;gap:.75rem}
+.user-chip{
+  display:flex;align-items:center;gap:.55rem;padding:.4rem .8rem;
+  background:var(--gray-100);border-radius:2rem;font-size:.8rem;color:var(--gray-600);font-weight:500;
+}
+.user-chip .avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--indigo));display:flex;align-items:center;justify-content:center;color:#fff;font-size:.7rem;font-weight:700;font-family:var(--font-display)}
+.btn-logout{padding:.4rem .85rem;background:transparent;border:1px solid var(--gray-200);border-radius:var(--radius);font-size:.78rem;color:var(--gray-500);font-weight:600;transition:var(--transition)}
+.btn-logout:hover{border-color:var(--red);color:var(--red);background:#fef2f2}
+.sync-badge{display:flex;align-items:center;gap:.35rem;font-size:.72rem;color:var(--green-dark);font-weight:600;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:2rem;padding:.25rem .65rem}
+.sync-badge.syncing{color:var(--amber);background:#fffbeb;border-color:#fde68a}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.sync-badge.syncing .sync-dot{animation:pulse-dot .8s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.3}}
+
+.container{max-width:1280px;margin:0 auto;padding:1.5rem 1.25rem 6rem}
+
+/* ======================================
+   HEADER / TABS
+====================================== */
+.app-header{margin-bottom:1.5rem}
+.logo-row{display:flex;align-items:center;gap:.75rem;margin-bottom:.25rem}
+.logo-icon{width:44px;height:44px}
+.app-title{font-family:var(--font-display);font-size:1.5rem;font-weight:800;color:var(--gray-900);letter-spacing:-.02em}
+.app-subtitle{font-size:.85rem;color:var(--gray-500);font-weight:400}
+.tabs-nav{display:flex;gap:.35rem;background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:.35rem;margin-bottom:1.5rem;overflow-x:auto;scrollbar-width:none}
+.tabs-nav::-webkit-scrollbar{display:none}
+.tab-btn{
+  flex:1;min-width:fit-content;display:flex;align-items:center;justify-content:center;gap:.4rem;
+  padding:.6rem .9rem;border-radius:var(--radius);font-size:.82rem;font-weight:600;
+  color:var(--gray-500);transition:var(--transition);white-space:nowrap;
+  font-family:var(--font-display);
+}
+.tab-btn svg{width:16px;height:16px;flex-shrink:0}
+.tab-btn.active{background:linear-gradient(135deg,var(--blue),var(--indigo));color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.3)}
+.tab-btn:hover:not(.active){background:var(--gray-100);color:var(--gray-700)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ======================================
+   CARDS
+====================================== */
+.card{background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);overflow:hidden}
+.card-header{padding:1.25rem 1.5rem .75rem;border-bottom:1px solid var(--gray-100)}
+.card-title{font-family:var(--font-display);font-size:1rem;font-weight:700;color:var(--gray-800);display:flex;align-items:center;gap:.6rem}
+.card-icon{width:32px;height:32px;border-radius:.5rem;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-icon svg{width:17px;height:17px;stroke:white}
+.card-desc{font-size:.8rem;color:var(--gray-500);margin-top:.2rem}
+.card-body{padding:1.25rem 1.5rem}
+.mb-4{margin-bottom:1rem}
+
+/* ======================================
+   FORM ELEMENTS
+====================================== */
+.form-group{margin-bottom:1rem}
+.form-label{display:block;font-size:.82rem;font-weight:600;color:var(--gray-600);margin-bottom:.4rem}
+.form-label-xs{display:block;font-size:.75rem;font-weight:600;color:var(--gray-500);margin-bottom:.3rem}
+.form-input,.form-select,.form-textarea{
+  width:100%;padding:.7rem .9rem;border:1.5px solid var(--gray-200);border-radius:var(--radius);
+  font-size:.88rem;color:var(--gray-800);background:var(--white);transition:var(--transition);
+}
+.form-input:focus,.form-select:focus,.form-textarea:focus{outline:none;border-color:var(--blue-light);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.form-input::placeholder,.form-textarea::placeholder{color:var(--gray-400)}
+.form-textarea{resize:vertical;min-height:80px}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center;padding-right:2.5rem}
+
+/* ======================================
+   BUTTONS
+====================================== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.6rem 1.1rem;border-radius:var(--radius);font-size:.85rem;font-weight:600;transition:var(--transition);font-family:var(--font-display)}
+.btn svg{width:16px;height:16px}
+.btn-primary{background:linear-gradient(135deg,var(--blue),var(--indigo));color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.25)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,.35)}
+.btn-primary:active{transform:translateY(0)}
+.btn-outline{background:transparent;border:1.5px solid var(--gray-200);color:var(--gray-600)}
+.btn-outline:hover{border-color:var(--blue-light);color:var(--blue);background:#eff6ff}
+.btn-danger{background:transparent;border:1.5px solid #fecaca;color:var(--red)}
+.btn-danger:hover{background:#fef2f2}
+.btn-lg{padding:.85rem 1.5rem;font-size:.95rem}
+.btn-sm{padding:.4rem .75rem;font-size:.78rem}
+.btn-full{width:100%}
+.btn:disabled{opacity:.6;pointer-events:none}
+
+/* ======================================
+   GRID
+====================================== */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem}
+@media(max-width:900px){.grid-2{grid-template-columns:1fr}.grid-4{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.grid-3{grid-template-columns:1fr 1fr}.grid-4{grid-template-columns:1fr 1fr}}
+
+/* ======================================
+   MISC LAYOUT
+====================================== */
+.space-y>*+*{margin-top:1.25rem}
+.space-y-2>*+*{margin-top:.5rem}
+.flex{display:flex}.flex-1{flex:1}.items-center{align-items:center}.justify-between{justify-content:space-between}.gap-2{gap:.5rem}.gap-4{gap:1rem}.flex-wrap{flex-wrap:wrap}
+.divider{height:1px;background:var(--gray-100);margin:1rem 0}
+.mt-2{margin-top:.5rem}.mt-4{margin-top:1rem}.mb-2{margin-bottom:.5rem}.mb-4{margin-bottom:1rem}
+.sticky-right{position:sticky;top:80px}
+.overflow-y-auto{overflow-y:auto}
+.max-h-80{max-height:20rem}
+.section-heading{font-family:var(--font-display);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--gray-400);margin-bottom:.75rem}
+
+/* ======================================
+   TOGGLE
+====================================== */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:.4rem 0}
+.toggle-label{font-size:.88rem;color:var(--gray-700);font-weight:500}
+.toggle{position:relative;display:inline-block;width:44px;height:24px;cursor:pointer;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-track{position:absolute;inset:0;background:var(--gray-200);border-radius:12px;transition:var(--transition)}
+.toggle-thumb{position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;box-shadow:var(--shadow-sm);transition:var(--transition)}
+.toggle input:checked~.toggle-track{background:linear-gradient(135deg,var(--blue),var(--indigo))}
+.toggle input:checked~.toggle-thumb{transform:translateX(20px)}
+
+/* ======================================
+   PRICE BOX
+====================================== */
+.price-box{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#eff6ff,#eef2ff);border:1px solid #c7d2fe;border-radius:var(--radius-lg);padding:1rem 1.25rem}
+.price-box-label{font-family:var(--font-display);font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--indigo)}
+.price-box-value{font-family:var(--font-display);font-size:1.6rem;font-weight:800;color:var(--blue-dark)}
+.breakdown-row{display:flex;justify-content:space-between;align-items:center;padding:.3rem 0;font-size:.82rem;color:var(--gray-600)}
+.breakdown-row strong{color:var(--gray-800)}
+.breakdown-row .amount{font-weight:600;color:var(--blue)}
+.edit-mode-banner{background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #fcd34d;border-radius:var(--radius);padding:.75rem 1rem;display:flex;align-items:flex-start;gap:.6rem}
+
+/* ======================================
+   INPUT PREFIX/SUFFIX
+====================================== */
+.input-prefix-wrap{position:relative}
+.input-prefix{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);font-size:.85rem;color:var(--gray-500);font-weight:600;pointer-events:none;z-index:1}
+.input-prefix~.form-input{padding-left:2.2rem}
+.input-suffix{position:absolute;right:.75rem;top:50%;transform:translateY(-50%);font-size:.85rem;color:var(--gray-500);font-weight:600;pointer-events:none}
+
+/* ======================================
+   QUOTE CARDS
+====================================== */
+.quote-card{background:var(--white);border:1.5px solid var(--gray-200);border-radius:var(--radius-lg);padding:1rem;transition:var(--transition);position:relative;overflow:hidden}
+.quote-card:hover{border-color:var(--blue-light);box-shadow:0 4px 20px rgba(37,99,235,.1)}
+.quote-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--blue),var(--indigo))}
+.quote-card.status-closed::before{background:linear-gradient(90deg,var(--green),#22c55e)}
+.quote-card.status-analysis::before{background:linear-gradient(90deg,var(--amber),#fbbf24)}
+.quote-card.status-rejected::before{background:linear-gradient(90deg,var(--red),#f87171)}
+.quote-name{font-family:var(--font-display);font-size:.95rem;font-weight:700;color:var(--gray-800);margin-bottom:.15rem}
+.quote-project{font-size:.8rem;color:var(--gray-500);margin-bottom:.5rem}
+.quote-price{font-family:var(--font-display);font-size:1.2rem;font-weight:800;color:var(--blue-dark);margin-bottom:.5rem}
+.quote-meta{font-size:.72rem;color:var(--gray-400);margin-bottom:.6rem}
+.badge{display:inline-block;padding:.2rem .55rem;border-radius:2rem;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.badge-open{background:#eff6ff;color:#2563eb}
+.badge-closed{background:#ecfdf5;color:#059669}
+.badge-analysis{background:#fffbeb;color:#d97706}
+.badge-rejected{background:#fef2f2;color:#dc2626}
+.quote-actions{display:flex;gap:.35rem;margin-top:.6rem;flex-wrap:wrap}
+.quote-actions .btn{padding:.3rem .65rem;font-size:.72rem}
+
+/* ======================================
+   STATUS SELECT
+====================================== */
+.status-select{font-size:.72rem;font-weight:700;padding:.25rem .6rem;border-radius:2rem;border:none;appearance:none;cursor:pointer;font-family:var(--font-display)}
+.status-open    {background:#eff6ff;color:#2563eb}
+.status-closed  {background:#ecfdf5;color:#059669}
+.status-analysis{background:#fffbeb;color:#d97706}
+.status-rejected{background:#fef2f2;color:#dc2626}
+
+/* ======================================
+   FIXED CLIENT CARD
+====================================== */
+.fc-card{background:var(--gray-50);border:1px solid var(--gray-200);border-radius:var(--radius);padding:.9rem;margin-bottom:.6rem;display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem}
+.fc-card-name{font-family:var(--font-display);font-weight:700;color:var(--gray-800);font-size:.9rem}
+.fc-card-detail{font-size:.75rem;color:var(--gray-500);margin-top:.15rem}
+.fc-card-amount{font-family:var(--font-display);font-size:1rem;font-weight:800;color:var(--green-dark)}
+.fc-card-actions{display:flex;gap:.3rem;margin-top:.3rem}
+.monthly-total-label{font-family:var(--font-display);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--gray-500);margin-bottom:.35rem}
+.monthly-total-amount{font-family:var(--font-display);font-size:2.5rem;font-weight:800;background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.monthly-total-sub{font-size:.82rem;color:var(--gray-500);margin-top:.35rem}
+
+/* ======================================
+   STAT CARDS
+====================================== */
+.stat-card{border-radius:var(--radius-lg);padding:1rem;margin-bottom:.75rem;position:relative;overflow:hidden}
+.stat-card.green{background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:1px solid #a7f3d0}
+.stat-card.amber{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #fde68a}
+.stat-card.red{background:linear-gradient(135deg,#fef2f2,#fee2e2);border:1px solid #fecaca}
+.stat-card.blue{background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe}
+.stat-card-label{font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin-bottom:.2rem;font-family:var(--font-display)}
+.stat-card-value{font-family:var(--font-display);font-size:1.8rem;font-weight:800;color:inherit}
+.stat-card.green .stat-card-label,.stat-card.green .stat-card-value{color:#065f46}
+.stat-card.amber .stat-card-label,.stat-card.amber .stat-card-value{color:#92400e}
+.stat-card.red .stat-card-label,.stat-card.red .stat-card-value{color:#991b1b}
+.stat-card.blue .stat-card-label,.stat-card.blue .stat-card-value{color:#1e40af}
+.stat-card-sub{display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;padding-top:.5rem;border-top:1px solid rgba(0,0,0,.06)}
+.stat-card-sub-label{font-size:.72rem;opacity:.7;font-weight:500}
+.stat-card-sub-value{font-size:.9rem;font-weight:800;font-family:var(--font-display)}
+
+/* ======================================
+   PROGRESS
+====================================== */
+.progress-wrap{margin-bottom:.75rem}
+.progress-head{display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.35rem}
+.progress-track{height:8px;background:var(--gray-100);border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;border-radius:4px;transition:width .6s ease}
+
+/* ======================================
+   MONTH SELECTOR
+====================================== */
+.month-selector{display:flex;align-items:center;gap:.75rem}
+.month-display{display:flex;align-items:center;gap:.5rem;font-family:var(--font-display);font-size:1rem;font-weight:700;color:var(--gray-800)}
+.month-display svg{width:18px;height:18px;color:var(--blue)}
+
+/* ======================================
+   YEARLY CARD
+====================================== */
+.yearly-card{background:linear-gradient(135deg,#eff6ff,#eef2ff);border:1px solid #c7d2fe;border-radius:var(--radius-lg);padding:1.25rem}
+.yearly-total-row{display:flex;justify-content:space-between;align-items:center;margin-top:1rem;padding-top:1rem;border-top:1px solid #c7d2fe}
+.yearly-total-label{font-size:.8rem;font-weight:600;color:var(--indigo);font-family:var(--font-display);text-transform:uppercase;letter-spacing:.06em}
+.yearly-total-value{font-family:var(--font-display);font-size:1.4rem;font-weight:800;color:var(--indigo)}
+
+/* ======================================
+   CONFIG FIELDS
+====================================== */
+.config-field{display:flex;flex-direction:column;gap:.3rem}
+.config-field label{font-size:.72rem;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:.06em}
+.config-field input{padding:.55rem .75rem;border:1.5px solid var(--gray-200);border-radius:var(--radius);font-size:.88rem;color:var(--gray-800);transition:var(--transition)}
+.config-field input:focus{outline:none;border-color:var(--blue-light);box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+.hud-bar-row{display:flex;align-items:center;gap:.5rem}
+.hud-bar-label{font-size:.72rem;color:var(--gray-500);width:55px;flex-shrink:0;font-family:var(--font-display);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.hud-track{flex:1;height:6px;background:var(--gray-100);border-radius:3px;overflow:hidden}
+.hud-fill{height:100%;border-radius:3px;transition:width .4s ease}
+.hud-val{font-size:.75rem;font-weight:700;color:var(--gray-600);width:40px;text-align:right;flex-shrink:0;font-family:var(--font-display)}
+
+/* ======================================
+   LOGO PREVIEW
+====================================== */
+.logo-preview{margin-top:.75rem;border-radius:var(--radius);overflow:hidden;border:1px solid var(--gray-200);padding:.5rem;background:var(--gray-50)}
+.logo-preview img{max-height:70px;max-width:100%;object-fit:contain;display:block}
+.fc-detail-row{display:flex;justify-content:space-between;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--gray-100);font-size:.82rem}
+.fc-detail-row:last-child{border-bottom:none}
+.fc-detail-name{color:var(--gray-700);font-weight:500}
+.fc-detail-amount{font-weight:700;color:var(--green-dark);font-family:var(--font-display)}
+
+/* ======================================
+   FOOTER / FAB
+====================================== */
+.app-footer{text-align:center;padding:2rem 0 1rem;font-size:.78rem;color:var(--gray-400);display:flex;flex-direction:column;align-items:center;gap:.35rem}
+.app-footer strong{color:var(--gray-600)}
+.app-footer a{display:flex;align-items:center;gap:.35rem;color:var(--gray-400);transition:var(--transition)}
+.app-footer a:hover{color:var(--pink)}
+.footer-insta{width:16px;height:16px}
+.fab-right{position:fixed;right:1.25rem;bottom:1.5rem;z-index:50}
+.fab-left{position:fixed;left:1.25rem;bottom:1.5rem;z-index:50}
+.fab-btn{display:flex;align-items:center;gap:.55rem;padding:.7rem 1.1rem;border-radius:3rem;font-size:.82rem;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.18);transition:var(--transition);font-family:var(--font-display)}
+.fab-btn:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+
+/* ======================================
+   EMPTY STATE
+====================================== */
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--gray-400)}
+.empty-state svg{width:48px;height:48px;margin:0 auto 1rem;opacity:.3}
+.empty-state p{font-size:.88rem}
+
+/* ======================================
+   TOAST
+====================================== */
+#toast-container{position:fixed;bottom:5rem;right:1.25rem;z-index:10000;display:flex;flex-direction:column;gap:.5rem;pointer-events:none}
+.toast{background:var(--gray-900);color:#fff;padding:.75rem 1.1rem;border-radius:var(--radius-lg);font-size:.82rem;font-weight:500;box-shadow:var(--shadow-lg);max-width:280px;display:flex;align-items:center;gap:.5rem;animation:slide-in .25s ease;pointer-events:all}
+.toast.success{background:var(--gray-900);border-left:3px solid var(--green)}
+.toast.error{background:var(--gray-900);border-left:3px solid var(--red)}
+@keyframes slide-in{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+/* ======================================
+   MODAL
+====================================== */
+#modal-overlay{position:fixed;inset:0;z-index:5000;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:1rem}
+#modal-overlay.active{display:flex}
+.modal{background:var(--white);border-radius:var(--radius-xl);padding:2rem;max-width:440px;width:100%;box-shadow:var(--shadow-lg)}
+.modal h3{font-family:var(--font-display);font-size:1.1rem;font-weight:800;color:var(--gray-800);margin-bottom:.5rem}
+.modal p{font-size:.88rem;color:var(--gray-600);margin-bottom:1.5rem}
+.modal-actions{display:flex;gap:.5rem;justify-content:flex-end}
+
+/* ======================================
+   LOADING OVERLAY
+====================================== */
+#loading-overlay{position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.5);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;flex-direction:column;gap:1rem}
+#loading-overlay.active{display:flex}
+.loading-spinner{width:44px;height:44px;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin-once .7s linear infinite}
+@keyframes spin-once{to{transform:rotate(360deg)}}
+.loading-text{color:#fff;font-size:.9rem;font-family:var(--font-display);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ========== LOADING OVERLAY ========== -->
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Carregando...</div>
+</div>
+
+<!-- ========== TOAST CONTAINER ========== -->
+<div id="toast-container"></div>
+
+<!-- ========== MODAL ========== -->
+<div id="modal-overlay">
+  <div class="modal">
+    <h3 id="modal-title">Confirmar</h3>
+    <p id="modal-message">Tem certeza?</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="modal-cancel">Cancelar</button>
+      <button class="btn btn-danger" id="modal-confirm">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== AUTH SCREEN ========== -->
+<div id="auth-screen">
+  <div class="auth-dots"></div>
+  <div class="auth-card">
+    <div class="auth-logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect x="10" y="15" width="45" height="70" rx="5" fill="#3B82F6" stroke="#1E40AF" stroke-width="2"/>
+        <rect x="15" y="22" width="35" height="15" rx="2" fill="#DBEAFE"/>
+        <rect x="15" y="42" width="8" height="8" rx="1" fill="#1E40AF"/>
+        <rect x="26" y="42" width="8" height="8" rx="1" fill="#1E40AF"/>
+        <rect x="37" y="42" width="8" height="8" rx="1" fill="#1E40AF"/>
+        <rect x="15" y="53" width="8" height="8" rx="1" fill="#1E40AF"/>
+        <rect x="26" y="53" width="8" height="8" rx="1" fill="#1E40AF"/>
+        <rect x="37" y="53" width="8" height="8" rx="1" fill="#60A5FA"/>
+        <g transform="translate(55,25)">
+          <path d="M15 5 C5 5,0 15,0 25 C0 35,5 45,15 45 C15 25,15 5,15 5" fill="#EC4899"/>
+          <path d="M15 5 C25 5,30 15,30 25 C30 35,25 45,15 45 C15 25,15 5,15 5" fill="#F472B6"/>
+        </g>
+      </svg>
+      <div class="auth-logo-text">VIDEOMAKER INTELIGENTE<span class="auth-logo-sub">Calculadora de Precificação</span></div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tab-login-btn" onclick="switchAuthTab('login')">Entrar</div>
+      <div class="auth-tab" id="tab-register-btn" onclick="switchAuthTab('register')">Criar Conta</div>
+    </div>
+
+    <!-- Login Form -->
+    <div id="form-login">
+      <label class="auth-label">Email</label>
+      <input class="auth-input" id="login-email" type="email" placeholder="seu@email.com" autocomplete="email"/>
+      <label class="auth-label">Senha</label>
+      <input class="auth-input" id="login-password" type="password" placeholder="••••••••" autocomplete="current-password"/>
+      <button class="auth-btn" id="login-btn" onclick="doLogin()">Entrar na Conta</button>
+      <div class="auth-divider">ou</div>
+      <button class="auth-google" onclick="doGoogleLogin()">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Entrar com Google
+      </button>
+      <div class="auth-msg" id="login-msg"></div>
+    </div>
+
+    <!-- Register Form -->
+    <div id="form-register" style="display:none">
+      <label class="auth-label">Nome Completo</label>
+      <input class="auth-input" id="reg-name" type="text" placeholder="Seu nome" autocomplete="name"/>
+      <label class="auth-label">Email</label>
+      <input class="auth-input" id="reg-email" type="email" placeholder="seu@email.com" autocomplete="email"/>
+      <label class="auth-label">Senha (mín. 6 caracteres)</label>
+      <input class="auth-input" id="reg-password" type="password" placeholder="••••••••" autocomplete="new-password"/>
+      <button class="auth-btn" id="register-btn" onclick="doRegister()">Criar Conta Grátis</button>
+      <div class="auth-divider">ou</div>
+      <button class="auth-google" onclick="doGoogleLogin()">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Cadastrar com Google
+      </button>
+      <div class="auth-msg" id="register-msg"></div>
+    </div>
+
+    <div class="auth-footer-text">
+      Ao criar conta, você concorda com os termos de uso.<br/>
+      Todos os dados são salvos com segurança na nuvem Google.
+    </div>
+  </div>
+</div>
+
+<!-- ========== SPLASH ========== -->
+<div id="splash-screen" style="display:none">
+  <div id="cube-wrap" class="cube-wrap">
+    <div class="cube">
+      <div class="cube-face cube-front"></div><div class="cube-face cube-back"></div>
+      <div class="cube-face cube-right"></div><div class="cube-face cube-left"></div>
+      <div class="cube-face cube-top"></div><div class="cube-face cube-bottom"></div>
+    </div>
+  </div>
+  <svg id="splash-icon" class="splash-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <rect x="10" y="15" width="45" height="70" rx="5" fill="#3B82F6" stroke="#1E40AF" stroke-width="2"/>
+    <rect x="15" y="22" width="35" height="15" rx="2" fill="#DBEAFE"/>
+    <g transform="translate(55,25)">
+      <path d="M15 5 C5 5,0 15,0 25 C0 35,5 45,15 45 C15 25,15 5,15 5" fill="#EC4899"/>
+      <path d="M15 5 C25 5,30 15,30 25 C30 35,25 45,15 45 C15 25,15 5,15 5" fill="#F472B6"/>
+    </g>
+  </svg>
+  <div class="splash-title">VIDEOMAKER INTELIGENTE</div>
+  <div class="splash-subtitle">Calculadora de Precificação</div>
+  <button id="skip-btn">Pular</button>
+</div>
+
+<!-- ========== APP ========== -->
+<div id="app">
+  <!-- TOP BAR -->
+  <div class="app-topbar">
+    <div class="topbar-brand">
+      <svg class="topbar-brand svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" style="width:36px;height:36px">
+        <rect x="10" y="15" width="45" height="70" rx="5" fill="#3B82F6"/>
+        <rect x="15" y="22" width="35" height="15" rx="2" fill="#DBEAFE"/>
+        <g transform="translate(55,25)"><path d="M15 5 C5 5,0 15,0 25 C0 35,5 45,15 45 C15 25,15 5,15 5" fill="#EC4899"/><path d="M15 5 C25 5,30 15,30 25 C30 35,25 45,15 45 C15 25,15 5,15 5" fill="#F472B6"/></g>
+      </svg>
+      <div class="topbar-brand-text">VIDEOMAKER INTELIGENTE<span class="topbar-brand-sub">Calculadora de Precificação</span></div>
+    </div>
+    <div class="topbar-right">
+      <div class="sync-badge" id="sync-badge">
+        <div class="sync-dot"></div>
+        <span id="sync-text">Salvo</span>
+      </div>
+      <div class="user-chip">
+        <div class="avatar" id="user-avatar">?</div>
+        <span id="user-email-display" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">Sair</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <nav class="tabs-nav">
+      <button class="tab-btn active" data-tab="calculator">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/></svg>
+        <span class="tab-label">Calculadora</span>
+      </button>
+      <button class="tab-btn" data-tab="quotes">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
+        <span class="tab-label">Orçamentos (<span id="quotes-count">0</span>)</span>
+      </button>
+      <button class="tab-btn" data-tab="fixed_clients">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <span class="tab-label">Fixos (<span id="fixos-count">0</span>)</span>
+      </button>
+      <button class="tab-btn" data-tab="results">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="tab-label">Resultados</span>
+      </button>
+      <button class="tab-btn" data-tab="config">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="tab-label">Config</span>
+      </button>
+    </nav>
+
+    <!-- ===== TAB: CALCULATOR ===== -->
+    <div id="tab-calculator" class="tab-content active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="card-icon" style="background:linear-gradient(135deg,#3b82f6,#2563eb)">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+              </div>
+              Detalhes do Projeto
+            </div>
+            <p class="card-desc">Configure os parâmetros do seu projeto de vídeo</p>
+          </div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label" for="customer-name">Nome do Cliente</label><input class="form-input" id="customer-name" placeholder="Digite o nome do cliente"/></div>
+            <div class="form-group"><label class="form-label" for="project-name">Nome do Projeto</label><input class="form-input" id="project-name" placeholder="Digite o nome do projeto"/></div>
+            <div class="form-group"><label class="form-label" for="notes">Observações</label><textarea class="form-textarea" id="notes" placeholder="Adicione observações..." rows="3"></textarea></div>
+            <div class="divider"></div>
+            <div class="form-group">
+              <label class="form-label" for="video-type">Tipo de Vídeo</label>
+              <select class="form-select" id="video-type">
+                <option value="social_media">Conteúdo para Redes Sociais</option>
+                <option value="event_coverage">Cobertura de Eventos</option>
+                <option value="promotional">Vídeo Promocional</option>
+                <option value="interview">Entrevista</option>
+                <option value="product_demo">Demonstração de Produto</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Duração</label>
+              <div class="grid-2" style="gap:.75rem">
+                <div><label class="form-label-xs" for="dur-minutes">Minutos</label><input class="form-input" id="dur-minutes" type="number" min="0" value="1"/></div>
+                <div><label class="form-label-xs" for="dur-seconds">Segundos</label><input class="form-input" id="dur-seconds" type="number" min="0" max="59" value="0"/></div>
+              </div>
+            </div>
+            <div class="form-group"><label class="form-label" for="locations">Número de Locações</label><input class="form-input" id="locations" type="number" min="1" value="1"/></div>
+            <div class="form-group">
+              <label class="form-label" for="editing-level">Complexidade da Edição</label>
+              <select class="form-select" id="editing-level">
+                <option value="basic">Básica</option>
+                <option value="intermediate">Intermediária</option>
+                <option value="advanced">Avançada</option>
+              </select>
+            </div>
+            <div class="divider"></div>
+            <div class="section-heading">Fatores de Complexidade</div>
+            <div class="toggle-row"><label class="toggle-label" for="tog-motion">Motion Graphics</label><label class="toggle"><input type="checkbox" id="tog-motion"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-color">Correção de Cor</label><label class="toggle"><input type="checkbox" id="tog-color"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-freelancer">Freelancer</label><label class="toggle"><input type="checkbox" id="tog-freelancer"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="divider"></div>
+            <div class="section-heading">Serviços Adicionais</div>
+            <div class="toggle-row"><label class="toggle-label" for="tog-script">Roteiro</label><label class="toggle"><input type="checkbox" id="tog-script"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-story">Storyboard</label><label class="toggle"><input type="checkbox" id="tog-story"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-drone">Filmagem com Drone</label><label class="toggle"><input type="checkbox" id="tog-drone"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-audio">Gravação de Áudio</label><label class="toggle"><input type="checkbox" id="tog-audio"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-subs">Criação de Legendas</label><label class="toggle"><input type="checkbox" id="tog-subs"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+            <div class="toggle-row mt-2"><label class="toggle-label" for="tog-multi">Multi-Plataforma</label><label class="toggle"><input type="checkbox" id="tog-multi"/><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+          </div>
+        </div>
+        <div class="sticky-right" style="align-self:start">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <div class="card-icon" style="background:linear-gradient(135deg,#22c55e,#059669)">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                Detalhamento de Preços
+              </div>
+              <p class="card-desc">Cálculo de custos itemizado</p>
+            </div>
+            <div class="card-body">
+              <div id="breakdown-rows"></div>
+              <div class="divider"></div>
+              <div class="price-box"><span class="price-box-label">Preço Total</span><span class="price-box-value" id="price-display">R$ 0,00</span></div>
+              <div id="edit-mode-banner" class="edit-mode-banner mt-4 hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                <div><strong>Modo de Edição</strong><div style="font-size:.8rem;color:#b45309">Você está editando um orçamento existente</div></div>
+              </div>
+              <div class="flex gap-2 mt-4">
+                <button id="cancel-edit-btn" class="btn btn-outline hidden">Cancelar</button>
+                <button id="save-quote-btn" class="btn btn-primary flex-1 btn-lg">✨ Salvar Orçamento</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: QUOTES ===== -->
+    <div id="tab-quotes" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-icon" style="background:linear-gradient(135deg,#a855f7,#7c3aed)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            Orçamentos Salvos
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="quotes-list" class="grid-3"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: FIXED CLIENTS ===== -->
+    <div id="tab-fixed_clients" class="tab-content">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="card-icon" style="background:linear-gradient(135deg,#06b6d4,#0284c7)">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </div>
+              Novo Cliente Fixo
+            </div>
+            <p class="card-desc">Configure pacotes mensais com desconto</p>
+          </div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label" for="fc-name">Nome do Cliente</label><input class="form-input" id="fc-name" placeholder="Nome do cliente"/></div>
+            <div class="grid-2" style="gap:.75rem">
+              <div class="form-group"><label class="form-label" for="fc-email">Email</label><input class="form-input" id="fc-email" type="email" placeholder="email@exemplo.com"/></div>
+              <div class="form-group"><label class="form-label" for="fc-phone">Telefone</label><input class="form-input" id="fc-phone" placeholder="(00) 00000-0000"/></div>
+            </div>
+            <div class="divider"></div>
+            <div class="section-heading">Pacote Mensal</div>
+            <div class="form-group">
+              <label class="form-label" for="fc-video-price">Valor por Vídeo (R$)</label>
+              <div class="input-prefix-wrap"><span class="input-prefix">R$</span><input class="form-input" id="fc-video-price" type="number" min="0" step="50" value="500"/></div>
+            </div>
+            <div class="form-group"><label class="form-label" for="fc-videos-qty">Quantidade de Vídeos/Mês</label><input class="form-input" id="fc-videos-qty" type="number" min="1" value="4"/></div>
+            <div class="divider"></div>
+            <div class="section-heading">Desconto</div>
+            <div class="form-group">
+              <label class="form-label" for="fc-discount">Porcentagem de Desconto (%)</label>
+              <div class="input-prefix-wrap"><input class="form-input" id="fc-discount" type="number" min="0" max="100" step="5" value="0" style="padding-right:2.5rem"/><span class="input-suffix">%</span></div>
+            </div>
+            <div class="divider"></div>
+            <div class="section-heading">Forma de Pagamento</div>
+            <div class="form-group">
+              <label class="form-label" for="fc-payment-method">Método</label>
+              <select class="form-select" id="fc-payment-method">
+                <option value="pix">PIX</option>
+                <option value="boleto">Boleto Bancário</option>
+                <option value="cartao_a_vista">Cartão à Vista</option>
+                <option value="cartao_parcelado">Cartão Parcelado</option>
+              </select>
+            </div>
+            <div id="installments-wrap" class="hidden">
+              <div class="form-group"><label class="form-label" for="fc-installments">Parcelas</label><select class="form-select" id="fc-installments"></select></div>
+              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:.75rem;padding:.8rem;font-size:.85rem;color:#1e40af;margin-bottom:1rem" id="installments-info"></div>
+            </div>
+            <div class="form-group"><label class="form-label" for="fc-notes">Observações</label><textarea class="form-textarea" id="fc-notes" placeholder="Observações sobre o contrato..." rows="3"></textarea></div>
+          </div>
+        </div>
+        <div>
+          <div class="card mb-4">
+            <div class="card-body" style="padding:1.5rem;text-align:center">
+              <div class="monthly-total-label">Valor Mensal Final</div>
+              <div class="monthly-total-amount" id="fc-monthly-total">R$ 0,00</div>
+              <div id="fc-discount-row" class="mt-2 hidden flex justify-center items-center gap-2"></div>
+              <div class="monthly-total-sub" id="fc-monthly-sub">4 vídeos por mês</div>
+              <button id="save-fc-btn" class="btn btn-primary btn-full btn-lg mt-4">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                Salvar Cliente Fixo
+              </button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Clientes Fixos Cadastrados</div></div>
+            <div class="card-body overflow-y-auto max-h-80"><div id="fixed-clients-list"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: RESULTS ===== -->
+    <div id="tab-results" class="tab-content">
+      <div class="space-y">
+        <div class="card">
+          <div class="card-body" style="padding:1.2rem">
+            <div class="flex flex-wrap justify-between items-center gap-4">
+              <div class="month-selector">
+                <button id="prev-month" class="btn btn-outline btn-sm" style="width:44px;height:44px;padding:0">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="month-display">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span id="results-month-label">Março 2026</span>
+                </div>
+                <button id="next-month" class="btn btn-outline btn-sm" style="width:44px;height:44px;padding:0">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+              <button id="export-pdf-btn" class="btn btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Exportar Relatório PDF
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="space-y">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">
+                  <div class="card-icon" style="background:linear-gradient(135deg,#6366f1,#4f46e5)">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                  </div>
+                  Resultados do Mês
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="grid-2" style="gap:.75rem;margin-bottom:1rem">
+                  <div style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:.9rem;padding:1rem">
+                    <div style="font-size:.72rem;font-weight:600;text-transform:uppercase;color:#2563eb;margin-bottom:.3rem;font-family:var(--font-display)">Total Orçamentos</div>
+                    <div style="font-size:2.2rem;font-weight:800;color:#1e40af;font-family:var(--font-display)" id="stat-total">0</div>
+                  </div>
+                  <div style="background:linear-gradient(135deg,#faf5ff,#ede9fe);border:1px solid #ddd6fe;border-radius:.9rem;padding:1rem">
+                    <div style="font-size:.72rem;font-weight:600;text-transform:uppercase;color:#7c3aed;margin-bottom:.3rem;font-family:var(--font-display)">Taxa de Conversão</div>
+                    <div style="font-size:2.2rem;font-weight:800;color:#5b21b6;font-family:var(--font-display)" id="stat-conversion">0%</div>
+                  </div>
+                </div>
+                <div class="stat-card green mb-2">
+                  <div class="flex justify-between items-center">
+                    <div><div class="stat-card-label">Contratos Fechados</div><div class="stat-card-value" id="stat-closed">0</div></div>
+                    <div style="width:52px;height:52px;background:linear-gradient(135deg,#10b981,#059669);border-radius:.75rem;display:flex;align-items:center;justify-content:center">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" style="width:26px;height:26px"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    </div>
+                  </div>
+                  <div class="stat-card-sub"><div class="stat-card-sub-label">Receita Confirmada</div><div class="stat-card-sub-value" id="stat-closed-revenue">R$ 0,00</div></div>
+                </div>
+                <div class="stat-card amber mb-2">
+                  <div class="flex justify-between items-center">
+                    <div><div class="stat-card-label">Em Análise</div><div class="stat-card-value" id="stat-analysis">0</div></div>
+                    <div style="width:52px;height:52px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:.75rem;display:flex;align-items:center;justify-content:center">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" style="width:26px;height:26px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                  </div>
+                  <div class="stat-card-sub"><div class="stat-card-sub-label">Receita Potencial</div><div class="stat-card-sub-value" id="stat-analysis-revenue">R$ 0,00</div></div>
+                </div>
+                <div class="stat-card red mb-2">
+                  <div class="flex justify-between items-center">
+                    <div><div class="stat-card-label">Propostas Recusadas</div><div class="stat-card-value" id="stat-rejected">0</div></div>
+                    <div style="width:52px;height:52px;background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:.75rem;display:flex;align-items:center;justify-content:center">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" style="width:26px;height:26px"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    </div>
+                  </div>
+                  <div class="stat-card-sub"><div class="stat-card-sub-label">Receita Perdida</div><div class="stat-card-sub-value" id="stat-rejected-revenue">R$ 0,00</div></div>
+                </div>
+                <div class="stat-card blue">
+                  <div class="flex justify-between items-center">
+                    <div><div class="stat-card-label">Clientes Fixos Ativos</div><div class="stat-card-value" id="stat-fixed-count">0</div></div>
+                    <div style="width:52px;height:52px;background:linear-gradient(135deg,#3b82f6,#4f46e5);border-radius:.75rem;display:flex;align-items:center;justify-content:center">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" style="width:26px;height:26px"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    </div>
+                  </div>
+                  <div class="stat-card-sub"><div class="stat-card-sub-label">Receita Mensal Fixa</div><div class="stat-card-sub-value" id="stat-fixed-revenue">R$ 0,00</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="space-y">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Distribuição de Status</div><p class="card-desc">Visão geral do funil de vendas</p></div>
+              <div class="card-body">
+                <div class="progress-wrap">
+                  <div class="progress-head"><span style="color:#065f46;font-weight:600">Fechados</span><span id="pct-closed" style="color:#065f46;font-weight:700">0%</span></div>
+                  <div class="progress-track"><div class="progress-fill" id="progress-closed" style="background:linear-gradient(90deg,#10b981,#22c55e);width:0%"></div></div>
+                </div>
+                <div class="progress-wrap">
+                  <div class="progress-head"><span style="color:#92400e;font-weight:600">Em Análise</span><span id="pct-analysis" style="color:#92400e;font-weight:700">0%</span></div>
+                  <div class="progress-track"><div class="progress-fill" id="progress-analysis" style="background:linear-gradient(90deg,#f59e0b,#fbbf24);width:0%"></div></div>
+                </div>
+                <div class="progress-wrap">
+                  <div class="progress-head"><span style="color:#991b1b;font-weight:600">Recusados</span><span id="pct-rejected" style="color:#991b1b;font-weight:700">0%</span></div>
+                  <div class="progress-track"><div class="progress-fill" id="progress-rejected" style="background:linear-gradient(90deg,#ef4444,#f87171);width:0%"></div></div>
+                </div>
+                <div class="divider"></div>
+                <div class="section-heading">Resumo Financeiro</div>
+                <div class="grid-2" style="gap:.75rem;margin-bottom:.75rem">
+                  <div style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:1px solid #a7f3d0;border-radius:.75rem;padding:.9rem"><div style="font-size:.7rem;color:#059669;font-weight:600;text-transform:uppercase;font-family:var(--font-display)">Receita Orçamentos</div><div style="font-size:1.1rem;font-weight:700;color:#065f46;margin-top:.2rem;font-family:var(--font-display)" id="stat-monthly-quote-rev">R$ 0,00</div></div>
+                  <div style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:.75rem;padding:.9rem"><div style="font-size:.7rem;color:#2563eb;font-weight:600;text-transform:uppercase;font-family:var(--font-display)">Receita Fixos</div><div style="font-size:1.1rem;font-weight:700;color:#1e40af;margin-top:.2rem;font-family:var(--font-display)" id="stat-fixed-revenue-2">R$ 0,00</div></div>
+                </div>
+                <div style="background:linear-gradient(135deg,#faf5ff,#ede9fe);border:1px solid #ddd6fe;border-radius:.9rem;padding:1rem;text-align:center">
+                  <div style="font-size:.75rem;color:#7c3aed;font-weight:600;text-transform:uppercase;margin-bottom:.3rem;font-family:var(--font-display)">Receita Total do Mês</div>
+                  <div style="font-size:1.8rem;font-weight:800;color:#5b21b6;font-family:var(--font-display)" id="stat-monthly-total">R$ 0,00</div>
+                </div>
+                <div class="divider"></div>
+                <div class="section-heading">Detalhamento por Cliente Fixo</div>
+                <div id="fc-detail-list" class="space-y-2 overflow-y-auto max-h-80"></div>
+              </div>
+            </div>
+            <div class="yearly-card">
+              <div class="flex justify-between items-center mb-4">
+                <div style="font-size:1.1rem;font-weight:700;display:flex;align-items:center;gap:.5rem;font-family:var(--font-display)">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;color:#6366f1"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  Resumo Anual
+                </div>
+              </div>
+              <div class="grid-4">
+                <div style="background:#fff;padding:.85rem;border-radius:.75rem;border:1px solid #bfdbfe;text-align:center"><div style="font-size:.65rem;text-transform:uppercase;color:var(--gray-500);font-family:var(--font-display)">Orçamentos</div><div style="font-size:1.8rem;font-weight:800;color:#4f46e5;font-family:var(--font-display)" id="yr-total">0</div></div>
+                <div style="background:#fff;padding:.85rem;border-radius:.75rem;border:1px solid #a7f3d0;text-align:center"><div style="font-size:.65rem;color:var(--gray-500);font-family:var(--font-display)">Fechados</div><div style="font-size:1.1rem;font-weight:800;color:#059669;font-family:var(--font-display)" id="yr-closed">0</div></div>
+                <div style="background:#fff;padding:.85rem;border-radius:.75rem;border:1px solid #a5f3fc;text-align:center"><div style="font-size:.65rem;color:var(--gray-500);font-family:var(--font-display)">Receita Orç.</div><div style="font-size:.9rem;font-weight:700;color:#0284c7;font-family:var(--font-display)" id="yr-revenue">R$ 0</div></div>
+                <div style="background:#fff;padding:.85rem;border-radius:.75rem;border:1px solid #ddd6fe;text-align:center"><div style="font-size:.65rem;color:var(--gray-500);font-family:var(--font-display)">Proj. Fixos</div><div style="font-size:.9rem;font-weight:700;color:#7c3aed;font-family:var(--font-display)" id="yr-fixed">R$ 0</div></div>
+              </div>
+              <div class="yearly-total-row">
+                <div class="yearly-total-label">Receita Total Projetada</div>
+                <div class="yearly-total-value" id="yr-grand">R$ 0,00</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: CONFIG ===== -->
+    <div id="tab-config" class="tab-content">
+      <div class="space-y">
+        <div class="card">
+          <div class="card-header"><div class="card-title" style="font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--gray-500);font-weight:500">Valor da Hora</div></div>
+          <div class="card-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:2rem;flex-wrap:wrap">
+              <div>
+                <div style="font-size:3.5rem;font-weight:800;background:linear-gradient(135deg,#2563eb,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-family:var(--font-display)" id="cfg-rate-display">R$ 150,00</div>
+                <div style="font-size:.8rem;color:var(--gray-500);text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-display)">Por Minuto de Vídeo</div>
+              </div>
+              <div style="flex:1;min-width:250px">
+                <div class="hud-bar-row mb-2"><div class="hud-bar-label">Base</div><div class="hud-track"><div class="hud-fill" id="hud-base" style="background:linear-gradient(90deg,#3b82f6,#2563eb);width:30%"></div></div><div class="hud-val" id="hud-base-val">150</div></div>
+                <div class="hud-bar-row mb-2"><div class="hud-bar-label">Edição</div><div class="hud-track"><div class="hud-fill" id="hud-edit" style="background:linear-gradient(90deg,#6366f1,#4f46e5);width:80%"></div></div><div class="hud-val" id="hud-edit-val">1.6x</div></div>
+                <div class="hud-bar-row"><div class="hud-bar-label">M.Graph</div><div class="hud-track"><div class="hud-fill" id="hud-motion" style="background:linear-gradient(90deg,#a855f7,#7c3aed);width:50%"></div></div><div class="hud-val" id="hud-motion-val">100</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-body" style="padding:1.2rem">
+            <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+              <label class="form-label" style="margin:0;min-width:fit-content">Tipo de Vídeo para Configurar:</label>
+              <select class="form-select" id="cfg-video-type" style="max-width:350px">
+                <option value="social_media">Conteúdo para Redes Sociais</option>
+                <option value="event_coverage">Cobertura de Eventos</option>
+                <option value="promotional">Vídeo Promocional</option>
+                <option value="interview">Entrevista</option>
+                <option value="product_demo">Demonstração de Produto</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Dados Profissionais</div></div>
+            <div class="card-body">
+              <div class="form-group"><label class="form-label-xs" for="cfg-business">Nome da Empresa</label><input class="form-input" id="cfg-business" placeholder="Vídeos Pro Studio"/></div>
+              <div class="form-group"><label class="form-label-xs" for="cfg-cnpj">CNPJ/CPF</label><input class="form-input" id="cfg-cnpj" placeholder="00.000.000/0000-00"/></div>
+              <div class="form-group"><label class="form-label-xs" for="cfg-phone">Telefone</label><input class="form-input" id="cfg-phone" placeholder="(00) 00000-0000"/></div>
+              <div class="form-group"><label class="form-label-xs" for="cfg-email-prof">Email</label><input class="form-input" id="cfg-email-prof" type="email" placeholder="contato@exemplo.com"/></div>
+              <div class="form-group">
+                <label class="form-label-xs">Logo</label>
+                <button class="btn btn-outline btn-full" id="logo-upload-btn">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  Upload Logo
+                </button>
+                <input type="file" id="logo-input" accept="image/*" class="hidden"/>
+                <div id="logo-preview" class="logo-preview hidden"><img src="" alt="Logo preview"/></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Custos Editáveis</div><p class="card-desc">Ajuste todos os valores para o tipo selecionado</p></div>
+            <div class="card-body">
+              <div class="section-heading">Precificação Base</div>
+              <div class="config-field mb-4"><label for="cfg-base-rate">Taxa Base (R$/min)</label><input type="number" id="cfg-base-rate" min="0" step="10"/></div>
+              <div class="grid-2" style="gap:.75rem;margin-bottom:1rem">
+                <div class="config-field"><label for="cfg-location">Locação (R$)</label><input type="number" id="cfg-location" min="0" step="5"/></div>
+                <div class="config-field"><label for="cfg-freelancer">Freelancer (R$)</label><input type="number" id="cfg-freelancer" min="0" step="50"/></div>
+              </div>
+              <div class="divider"></div>
+              <div class="section-heading">Multiplicadores de Edição</div>
+              <div class="grid-3" style="gap:.5rem;margin-bottom:1rem">
+                <div class="config-field"><label for="cfg-basic-mult">Básica (x)</label><input type="number" id="cfg-basic-mult" min="1" step="0.1"/></div>
+                <div class="config-field"><label for="cfg-inter-mult">Interm. (x)</label><input type="number" id="cfg-inter-mult" min="1" step="0.1"/></div>
+                <div class="config-field"><label for="cfg-adv-mult">Avançada (x)</label><input type="number" id="cfg-adv-mult" min="1" step="0.1"/></div>
+              </div>
+              <div class="divider"></div>
+              <div class="section-heading">Fatores de Complexidade</div>
+              <div class="grid-2" style="gap:.5rem;margin-bottom:1rem">
+                <div class="config-field"><label for="cfg-motion">Motion Graphics</label><input type="number" id="cfg-motion" min="0" step="10"/></div>
+                <div class="config-field"><label for="cfg-color">Correção de Cor</label><input type="number" id="cfg-color" min="0" step="10"/></div>
+              </div>
+              <div class="divider"></div>
+              <div class="section-heading">Serviços Adicionais</div>
+              <div class="grid-2" style="gap:.5rem;margin-bottom:1rem">
+                <div class="config-field"><label for="cfg-script">Roteiro</label><input type="number" id="cfg-script" min="0" step="10"/></div>
+                <div class="config-field"><label for="cfg-story">Storyboard</label><input type="number" id="cfg-story" min="0" step="10"/></div>
+                <div class="config-field"><label for="cfg-drone">Drone</label><input type="number" id="cfg-drone" min="0" step="10"/></div>
+                <div class="config-field"><label for="cfg-audio">Áudio Prof.</label><input type="number" id="cfg-audio" min="0" step="10"/></div>
+                <div class="config-field"><label for="cfg-subs">Legendas</label><input type="number" id="cfg-subs" min="0" step="10"/></div>
+                <div class="config-field"><label for="cfg-multi">Multi-P.</label><input type="number" id="cfg-multi" min="0" step="10"/></div>
+              </div>
+              <div class="divider"></div>
+              <button id="reset-configs-btn" class="btn btn-outline btn-full">Restaurar Padrão</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <p>Todos os direitos reservados a <strong>Rangel Marques</strong></p>
+      <a href="https://instagram.com/rangelmaker_" target="_blank" rel="noopener noreferrer">
+        <svg class="footer-insta" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+        @rangelmaker_
+      </a>
+    </footer>
+  </div>
+
+  <div class="fab-right">
+    <button id="fab-new-quote" class="fab-btn" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+      <div><span style="display:block;font-size:.68rem;opacity:.8">CRIAR NOVO</span><span style="font-size:.82rem">ORÇAMENTO</span></div>
+    </button>
+  </div>
+  <div class="fab-left">
+    <a href="https://instagram.com/rangelmaker_" target="_blank" rel="noopener noreferrer" class="fab-btn" style="background:linear-gradient(135deg,#7c3aed,#ec4899,#f97316);color:#fff">
+      <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+      Suporte
+    </a>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   FIREBASE CONFIGURATION
+   ⚠️  SUBSTITUA COM AS SUAS CREDENCIAIS DO FIREBASE CONSOLE
+   Vá em: console.firebase.google.com → Seu projeto → Configurações → SDK
+============================================================ */
+const firebaseConfig = {
+  apiKey: "SUA_API_KEY_AQUI",
+  authDomain: "SEU_PROJETO.firebaseapp.com",
+  projectId: "SEU_PROJETO_ID",
+  storageBucket: "SEU_PROJETO.appspot.com",
+  messagingSenderId: "SEU_MESSAGING_ID",
+  appId: "SEU_APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+/* ============================================================
+   DEFAULT CONFIGS
+============================================================ */
+const DEFAULT_VIDEO_CONFIGS = {
+  social_media:   {baseRate:150,locationCost:0,  freelancerCost:300,basicMult:1.0,interMult:1.4,advMult:1.8,motionCost:80, colorCost:50, scriptCost:200,storyCost:150,droneCost:400,audioCost:150,subsCost:100,multiCost:200},
+  event_coverage: {baseRate:200,locationCost:100,freelancerCost:500,basicMult:1.0,interMult:1.5,advMult:2.0,motionCost:100,colorCost:80, scriptCost:300,storyCost:200,droneCost:600,audioCost:200,subsCost:150,multiCost:300},
+  promotional:    {baseRate:250,locationCost:200,freelancerCost:600,basicMult:1.2,interMult:1.6,advMult:2.2,motionCost:150,colorCost:100,scriptCost:400,storyCost:300,droneCost:700,audioCost:250,subsCost:200,multiCost:400},
+  interview:      {baseRate:120,locationCost:50, freelancerCost:250,basicMult:1.0,interMult:1.3,advMult:1.7,motionCost:60, colorCost:40, scriptCost:150,storyCost:100,droneCost:0,  audioCost:200,subsCost:120,multiCost:150},
+  product_demo:   {baseRate:180,locationCost:100,freelancerCost:400,basicMult:1.1,interMult:1.5,advMult:1.9,motionCost:120,colorCost:70, scriptCost:250,storyCost:200,droneCost:500,audioCost:180,subsCost:130,multiCost:250}
+};
+
+/* ============================================================
+   STATE
+============================================================ */
+let currentUser = null;
+let quotes = [];
+let fixedClients = [];
+let videoConfigs = JSON.parse(JSON.stringify(DEFAULT_VIDEO_CONFIGS));
+let professionalData = {};
+let editingQuoteId = null;
+let resultsYear = new Date().getFullYear();
+let resultsMonth = new Date().getMonth();
+let syncTimeout = null;
+let unsavedChanges = false;
+
+/* ============================================================
+   UTILS
+============================================================ */
+const fmt = v => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v);
+const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+function toast(msg, type='success'){
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;flex-shrink:0">${type==='success'?'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>':'<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'}</svg>${msg}`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(()=>el.style.animation='slide-in .25s ease reverse',2800);
+  setTimeout(()=>el.remove(),3100);
+}
+
+function showLoading(show){
+  document.getElementById('loading-overlay').classList.toggle('active',show);
+}
+
+function setSyncStatus(status){
+  const badge = document.getElementById('sync-badge');
+  const text  = document.getElementById('sync-text');
+  if(status==='syncing'){badge.className='sync-badge syncing';text.textContent='Sincronizando...'}
+  else if(status==='saved'){badge.className='sync-badge';text.textContent='Salvo na nuvem ☁️'}
+  else{badge.className='sync-badge syncing';text.textContent='Não salvo'}
+}
+
+function confirmModal(title,msg){
+  return new Promise(resolve=>{
+    document.getElementById('modal-title').textContent=title;
+    document.getElementById('modal-message').textContent=msg;
+    document.getElementById('modal-overlay').classList.add('active');
+    const yes=document.getElementById('modal-confirm');
+    const no =document.getElementById('modal-cancel');
+    const cleanup=()=>{document.getElementById('modal-overlay').classList.remove('active');yes.replaceWith(yes.cloneNode(true));no.replaceWith(no.cloneNode(true))};
+    document.getElementById('modal-confirm').addEventListener('click',()=>{cleanup();resolve(true)},{once:true});
+    document.getElementById('modal-cancel').addEventListener('click',()=>{cleanup();resolve(false)},{once:true});
+  });
+}
+
+/* ============================================================
+   AUTH
+============================================================ */
+function switchAuthTab(tab){
+  document.getElementById('form-login').style.display   = tab==='login'?'':'none';
+  document.getElementById('form-register').style.display = tab==='register'?'':'none';
+  document.getElementById('tab-login-btn').classList.toggle('active',tab==='login');
+  document.getElementById('tab-register-btn').classList.toggle('active',tab==='register');
+}
+
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim();
+  const pass =document.getElementById('login-password').value;
+  const msg  =document.getElementById('login-msg');
+  const btn  =document.getElementById('login-btn');
+  if(!email||!pass){msg.textContent='Preencha email e senha.';msg.className='auth-msg error';return}
+  btn.disabled=true;btn.textContent='Entrando...';msg.textContent='';
+  try{
+    await auth.signInWithEmailAndPassword(email,pass);
+  }catch(e){
+    msg.textContent = e.code==='auth/user-not-found'||e.code==='auth/wrong-password'?'Email ou senha incorretos.':e.code==='auth/too-many-requests'?'Muitas tentativas. Aguarde um momento.':'Erro ao entrar. Tente novamente.';
+    msg.className='auth-msg error';
+  }finally{btn.disabled=false;btn.textContent='Entrar na Conta'}
+}
+
+async function doRegister(){
+  const name =document.getElementById('reg-name').value.trim();
+  const email=document.getElementById('reg-email').value.trim();
+  const pass =document.getElementById('reg-password').value;
+  const msg  =document.getElementById('register-msg');
+  const btn  =document.getElementById('register-btn');
+  if(!name||!email||!pass){msg.textContent='Preencha todos os campos.';msg.className='auth-msg error';return}
+  if(pass.length<6){msg.textContent='Senha deve ter pelo menos 6 caracteres.';msg.className='auth-msg error';return}
+  btn.disabled=true;btn.textContent='Criando conta...';msg.textContent='';
+  try{
+    const cred=await auth.createUserWithEmailAndPassword(email,pass);
+    await cred.user.updateProfile({displayName:name});
+    msg.textContent='Conta criada! Bem-vindo(a)!';msg.className='auth-msg success';
+  }catch(e){
+    msg.textContent = e.code==='auth/email-already-in-use'?'Este email já está em uso.':e.code==='auth/invalid-email'?'Email inválido.':'Erro ao criar conta.';
+    msg.className='auth-msg error';
+  }finally{btn.disabled=false;btn.textContent='Criar Conta Grátis'}
+}
+
+async function doGoogleLogin(){
+  const provider=new firebase.auth.GoogleAuthProvider();
+  try{await auth.signInWithPopup(provider)}
+  catch(e){toast('Erro ao entrar com Google.','error')}
+}
+
+async function doLogout(){
+  const ok=await confirmModal('Sair da conta','Tem certeza que deseja sair?');
+  if(ok){await auth.signOut()}
+}
+
+/* ============================================================
+   AUTH STATE OBSERVER
+============================================================ */
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    currentUser=user;
+    document.getElementById('auth-screen').style.display='none';
+    showSplash();
+  }else{
+    currentUser=null;
+    document.getElementById('auth-screen').style.display='flex';
+    document.getElementById('splash-screen').style.display='none';
+    document.getElementById('app').style.display='none';
+    showLoading(false);
+  }
+});
+
+/* ============================================================
+   SPLASH
+============================================================ */
+function showSplash(){
+  const splash=document.getElementById('splash-screen');
+  splash.style.display='flex';
+  splash.classList.remove('out');
+  const done=async()=>{
+    splash.classList.add('out');
+    await loadUserData();
+    splash.addEventListener('transitionend',()=>{splash.style.display='none'},{once:true});
+  };
+  document.getElementById('skip-btn').onclick=done;
+  setTimeout(done,3000);
+}
+
+/* ============================================================
+   FIRESTORE — LOAD / SAVE
+============================================================ */
+async function loadUserData(){
+  showLoading(true);
+  try{
+    const uid=currentUser.uid;
+    const snap=await db.collection('users').doc(uid).get();
+    if(snap.exists){
+      const d=snap.data();
+      quotes        = d.quotes        || [];
+      fixedClients  = d.fixedClients  || [];
+      videoConfigs  = d.videoConfigs  || JSON.parse(JSON.stringify(DEFAULT_VIDEO_CONFIGS));
+      professionalData = d.professionalData || {};
+    }
+    initApp();
+  }catch(e){
+    toast('Erro ao carregar dados. Verifique sua conexão.','error');
+    initApp();
+  }finally{showLoading(false)}
+}
+
+function scheduleCloudSave(){
+  setSyncStatus('unsaved');
+  if(syncTimeout)clearTimeout(syncTimeout);
+  syncTimeout=setTimeout(saveToCloud,2000);
+}
+
+async function saveToCloud(){
+  if(!currentUser)return;
+  setSyncStatus('syncing');
+  try{
+    await db.collection('users').doc(currentUser.uid).set({
+      quotes,fixedClients,videoConfigs,professionalData,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    },{merge:true});
+    setSyncStatus('saved');
+  }catch(e){
+    setSyncStatus('unsaved');
+    toast('Erro ao sincronizar com a nuvem.','error');
+  }
+}
+
+/* ============================================================
+   INIT APP
+============================================================ */
+function initApp(){
+  const u=currentUser;
+  const initials=(u.displayName||u.email||'?').charAt(0).toUpperCase();
+  document.getElementById('user-avatar').textContent=initials;
+  const displayName=u.displayName||(u.email||'').split('@')[0];
+  document.getElementById('user-email-display').textContent=displayName;
+  setSyncStatus('saved');
+
+  document.getElementById('app').style.display='block';
+
+  // Restore professional data
+  if(professionalData.business) document.getElementById('cfg-business').value=professionalData.business;
+  if(professionalData.cnpj)     document.getElementById('cfg-cnpj').value=professionalData.cnpj;
+  if(professionalData.phone)    document.getElementById('cfg-phone').value=professionalData.phone;
+  if(professionalData.email)    document.getElementById('cfg-email-prof').value=professionalData.email;
+
+  setupTabs();
+  setupCalculator();
+  setupFixedClients();
+  setupResults();
+  setupConfig();
+  renderQuotes();
+  renderFixedClients();
+  updateResults();
+}
+
+/* ============================================================
+   TABS
+============================================================ */
+function setupTabs(){
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+      if(btn.dataset.tab==='results')updateResults();
+    });
+  });
+  document.getElementById('fab-new-quote').addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='calculator'));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.toggle('active',c.id==='tab-calculator'));
+    cancelEdit();
+    document.getElementById('customer-name').focus();
+  });
+}
+
+/* ============================================================
+   CALCULATOR
+============================================================ */
+function setupCalculator(){
+  const inputs=['customer-name','project-name','notes','video-type','dur-minutes','dur-seconds','locations','editing-level'];
+  inputs.forEach(id=>document.getElementById(id).addEventListener('input',calcPrice));
+  const toggles=['tog-motion','tog-color','tog-freelancer','tog-script','tog-story','tog-drone','tog-audio','tog-subs','tog-multi'];
+  toggles.forEach(id=>document.getElementById(id).addEventListener('change',calcPrice));
+  document.getElementById('save-quote-btn').addEventListener('click',saveQuote);
+  document.getElementById('cancel-edit-btn').addEventListener('click',cancelEdit);
+  calcPrice();
+}
+
+function getCalcData(){
+  const vt=document.getElementById('video-type').value;
+  const cfg=videoConfigs[vt]||DEFAULT_VIDEO_CONFIGS[vt];
+  const mins=parseFloat(document.getElementById('dur-minutes').value)||0;
+  const secs=parseFloat(document.getElementById('dur-seconds').value)||0;
+  const duration=mins+secs/60;
+  const locs=parseInt(document.getElementById('locations').value)||1;
+  const editLevel=document.getElementById('editing-level').value;
+  const editMult={basic:cfg.basicMult,intermediate:cfg.interMult,advanced:cfg.advMult}[editLevel]||1;
+  const basePrice=cfg.baseRate*duration*editMult;
+  const locationCost=cfg.locationCost*(locs-1);
+  const rows=[];
+  rows.push({label:`Base (${duration.toFixed(2)}min × R$${cfg.baseRate} × ${editMult}x edição)`,val:basePrice});
+  if(locs>1)rows.push({label:`Locações extras (${locs-1} × R$${cfg.locationCost})`,val:locationCost});
+  const tog=(id,label,cost)=>{if(document.getElementById(id).checked){rows.push({label,val:cost});return cost}return 0};
+  let extra=0;
+  extra+=tog('tog-motion','Motion Graphics',cfg.motionCost);
+  extra+=tog('tog-color','Correção de Cor',cfg.colorCost);
+  extra+=tog('tog-freelancer','Freelancer',cfg.freelancerCost);
+  extra+=tog('tog-script','Roteiro',cfg.scriptCost);
+  extra+=tog('tog-story','Storyboard',cfg.storyCost);
+  extra+=tog('tog-drone','Drone',cfg.droneCost);
+  extra+=tog('tog-audio','Áudio Profissional',cfg.audioCost);
+  extra+=tog('tog-subs','Legendas',cfg.subsCost);
+  extra+=tog('tog-multi','Multi-Plataforma',cfg.multiCost);
+  const total=basePrice+locationCost+extra;
+  return{rows,total};
+}
+
+function calcPrice(){
+  const{rows,total}=getCalcData();
+  const container=document.getElementById('breakdown-rows');
+  container.innerHTML=rows.map(r=>`<div class="breakdown-row"><span>${r.label}</span><span class="amount">${fmt(r.val)}</span></div>`).join('');
+  document.getElementById('price-display').textContent=fmt(total);
+}
+
+function saveQuote(){
+  const name=document.getElementById('customer-name').value.trim();
+  if(!name){toast('Informe o nome do cliente.','error');return}
+  const{total}=getCalcData();
+  const quote={
+    id:editingQuoteId||genId(),
+    customerName:name,
+    projectName:document.getElementById('project-name').value.trim(),
+    notes:document.getElementById('notes').value.trim(),
+    videoType:document.getElementById('video-type').value,
+    durMinutes:parseFloat(document.getElementById('dur-minutes').value)||0,
+    durSeconds:parseFloat(document.getElementById('dur-seconds').value)||0,
+    locations:parseInt(document.getElementById('locations').value)||1,
+    editingLevel:document.getElementById('editing-level').value,
+    motion:document.getElementById('tog-motion').checked,
+    color:document.getElementById('tog-color').checked,
+    freelancer:document.getElementById('tog-freelancer').checked,
+    script:document.getElementById('tog-script').checked,
+    story:document.getElementById('tog-story').checked,
+    drone:document.getElementById('tog-drone').checked,
+    audio:document.getElementById('tog-audio').checked,
+    subs:document.getElementById('tog-subs').checked,
+    multi:document.getElementById('tog-multi').checked,
+    price:total,
+    status:'open',
+    createdAt:editingQuoteId?(quotes.find(q=>q.id===editingQuoteId)||{}).createdAt||Date.now():Date.now(),
+    year:new Date().getFullYear(),
+    month:new Date().getMonth()
+  };
+  if(editingQuoteId){
+    const idx=quotes.findIndex(q=>q.id===editingQuoteId);
+    if(idx>=0)quotes[idx]={...quotes[idx],...quote};
+    toast('Orçamento atualizado!');
+  }else{
+    quotes.push(quote);
+    toast('Orçamento salvo na nuvem! ☁️');
+  }
+  cancelEdit();
+  renderQuotes();
+  scheduleCloudSave();
+}
+
+function cancelEdit(){
+  editingQuoteId=null;
+  document.getElementById('edit-mode-banner').classList.add('hidden');
+  document.getElementById('cancel-edit-btn').classList.add('hidden');
+  document.getElementById('save-quote-btn').textContent='✨ Salvar Orçamento';
+  ['customer-name','project-name','notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('video-type').value='social_media';
+  document.getElementById('dur-minutes').value=1;
+  document.getElementById('dur-seconds').value=0;
+  document.getElementById('locations').value=1;
+  document.getElementById('editing-level').value='basic';
+  ['tog-motion','tog-color','tog-freelancer','tog-script','tog-story','tog-drone','tog-audio','tog-subs','tog-multi'].forEach(id=>document.getElementById(id).checked=false);
+  calcPrice();
+}
+
+/* ============================================================
+   QUOTES RENDER
+============================================================ */
+const VIDEO_TYPE_LABELS={social_media:'Redes Sociais',event_coverage:'Cobertura de Evento',promotional:'Vídeo Promocional',interview:'Entrevista',product_demo:'Demo de Produto'};
+const STATUS_LABELS={open:'Em Aberto',closed:'Fechado',analysis:'Em Análise',rejected:'Recusado'};
+const STATUS_BADGE={open:'badge-open',closed:'badge-closed',analysis:'badge-analysis',rejected:'badge-rejected'};
+
+function renderQuotes(){
+  const list=document.getElementById('quotes-list');
+  document.getElementById('quotes-count').textContent=quotes.length;
+  if(!quotes.length){
+    list.innerHTML=`<div class="empty-state" style="grid-column:1/-1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><p>Nenhum orçamento ainda.<br>Crie seu primeiro na calculadora!</p></div>`;
+    return;
+  }
+  list.innerHTML=[...quotes].reverse().map(q=>`
+    <div class="quote-card status-${q.status||'open'}">
+      <div class="quote-name">${q.customerName}</div>
+      <div class="quote-project">${q.projectName||'—'}</div>
+      <div class="quote-price">${fmt(q.price)}</div>
+      <div class="quote-meta">${VIDEO_TYPE_LABELS[q.videoType]||q.videoType} • ${new Date(q.createdAt).toLocaleDateString('pt-BR')}</div>
+      <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem">
+        <span style="font-size:.72rem;font-weight:600;color:var(--gray-500)">Status:</span>
+        <select class="status-select status-${q.status||'open'}" onchange="changeStatus('${q.id}',this.value,this)">
+          <option value="open"    ${q.status==='open'?'selected':''}>Em Aberto</option>
+          <option value="analysis"${q.status==='analysis'?'selected':''}>Em Análise</option>
+          <option value="closed"  ${q.status==='closed'?'selected':''}>Fechado</option>
+          <option value="rejected"${q.status==='rejected'?'selected':''}>Recusado</option>
+        </select>
+      </div>
+      <div class="quote-actions">
+        <button class="btn btn-outline btn-sm" onclick="editQuote('${q.id}')">✏️ Editar</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteQuote('${q.id}')">🗑️ Excluir</button>
+      </div>
+    </div>`).join('');
+}
+
+function changeStatus(id,status,sel){
+  const q=quotes.find(q=>q.id===id);
+  if(q){q.status=status;sel.className=`status-select status-${status}`;scheduleCloudSave();updateResults();toast('Status atualizado!')}
+}
+
+function editQuote(id){
+  const q=quotes.find(q=>q.id===id);
+  if(!q)return;
+  editingQuoteId=id;
+  document.getElementById('customer-name').value=q.customerName;
+  document.getElementById('project-name').value=q.projectName||'';
+  document.getElementById('notes').value=q.notes||'';
+  document.getElementById('video-type').value=q.videoType;
+  document.getElementById('dur-minutes').value=q.durMinutes||1;
+  document.getElementById('dur-seconds').value=q.durSeconds||0;
+  document.getElementById('locations').value=q.locations||1;
+  document.getElementById('editing-level').value=q.editingLevel||'basic';
+  ['motion','color','freelancer','script','story','drone','audio','subs','multi'].forEach(k=>document.getElementById('tog-'+k).checked=!!q[k]);
+  document.getElementById('edit-mode-banner').classList.remove('hidden');
+  document.getElementById('cancel-edit-btn').classList.remove('hidden');
+  document.getElementById('save-quote-btn').textContent='💾 Atualizar Orçamento';
+  calcPrice();
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='calculator'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.toggle('active',c.id==='tab-calculator'));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function deleteQuote(id){
+  const ok=await confirmModal('Excluir Orçamento','Tem certeza? Esta ação não pode ser desfeita.');
+  if(ok){quotes=quotes.filter(q=>q.id!==id);renderQuotes();updateResults();scheduleCloudSave();toast('Orçamento excluído.')}
+}
+
+/* ============================================================
+   FIXED CLIENTS
+============================================================ */
+function setupFixedClients(){
+  ['fc-video-price','fc-videos-qty','fc-discount'].forEach(id=>document.getElementById(id).addEventListener('input',calcFcTotal));
+  document.getElementById('fc-payment-method').addEventListener('change',function(){
+    const show=this.value==='cartao_parcelado';
+    document.getElementById('installments-wrap').classList.toggle('hidden',!show);
+    if(show)buildInstallments();
+    calcFcTotal();
+  });
+  document.getElementById('fc-installments').addEventListener('change',()=>calcFcTotal());
+  document.getElementById('save-fc-btn').addEventListener('click',saveFixedClient);
+  calcFcTotal();
+}
+
+function calcFcTotal(){
+  const price=parseFloat(document.getElementById('fc-video-price').value)||0;
+  const qty  =parseInt(document.getElementById('fc-videos-qty').value)||1;
+  const disc =parseFloat(document.getElementById('fc-discount').value)||0;
+  const gross=price*qty;
+  const net  =gross*(1-disc/100);
+  document.getElementById('fc-monthly-total').textContent=fmt(net);
+  document.getElementById('fc-monthly-sub').textContent=`${qty} vídeo${qty>1?'s':''} por mês`;
+  const dr=document.getElementById('fc-discount-row');
+  if(disc>0){dr.classList.remove('hidden');dr.innerHTML=`<span style="font-size:.8rem;color:#64748b;text-decoration:line-through">${fmt(gross)}</span><span style="font-size:.78rem;font-weight:700;color:#10b981;background:#ecfdf5;border-radius:2rem;padding:.15rem .5rem">-${disc}%</span>`}
+  else dr.classList.add('hidden');
+}
+
+function buildInstallments(){
+  const sel=document.getElementById('fc-installments');
+  sel.innerHTML='';
+  for(let i=1;i<=12;i++){const o=document.createElement('option');o.value=i;o.textContent=`${i}x`;sel.appendChild(o)}
+}
+
+function saveFixedClient(){
+  const name=document.getElementById('fc-name').value.trim();
+  if(!name){toast('Informe o nome do cliente.','error');return}
+  const price=parseFloat(document.getElementById('fc-video-price').value)||0;
+  const qty  =parseInt(document.getElementById('fc-videos-qty').value)||1;
+  const disc =parseFloat(document.getElementById('fc-discount').value)||0;
+  const net  =price*qty*(1-disc/100);
+  const fc={
+    id:genId(),name,
+    email:document.getElementById('fc-email').value.trim(),
+    phone:document.getElementById('fc-phone').value.trim(),
+    videoPrice:price,videosQty:qty,discount:disc,monthlyTotal:net,
+    paymentMethod:document.getElementById('fc-payment-method').value,
+    notes:document.getElementById('fc-notes').value.trim(),
+    createdAt:Date.now()
+  };
+  fixedClients.push(fc);
+  renderFixedClients();
+  scheduleCloudSave();
+  document.getElementById('fixos-count').textContent=fixedClients.length;
+  ['fc-name','fc-email','fc-phone','fc-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fc-video-price').value=500;
+  document.getElementById('fc-videos-qty').value=4;
+  document.getElementById('fc-discount').value=0;
+  calcFcTotal();
+  toast('Cliente fixo salvo na nuvem! ☁️');
+  updateResults();
+}
+
+function renderFixedClients(){
+  const list=document.getElementById('fixed-clients-list');
+  document.getElementById('fixos-count').textContent=fixedClients.length;
+  if(!fixedClients.length){list.innerHTML='<p style="font-size:.82rem;color:var(--gray-400);text-align:center;padding:1.5rem 0">Nenhum cliente fixo cadastrado.</p>';return}
+  list.innerHTML=fixedClients.map(fc=>`
+    <div class="fc-card">
+      <div>
+        <div class="fc-card-name">${fc.name}</div>
+        <div class="fc-card-detail">${fc.videosQty} vídeos/mês${fc.discount?` · ${fc.discount}% desc.`:''} · ${fc.paymentMethod.replace(/_/g,' ')}</div>
+        ${fc.email?`<div class="fc-card-detail">${fc.email}</div>`:''}
+      </div>
+      <div style="text-align:right">
+        <div class="fc-card-amount">${fmt(fc.monthlyTotal)}/mês</div>
+        <div class="fc-card-actions">
+          <button class="btn btn-danger btn-sm" onclick="deleteFixedClient('${fc.id}')">🗑️</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function deleteFixedClient(id){
+  const ok=await confirmModal('Excluir Cliente Fixo','Tem certeza?');
+  if(ok){fixedClients=fixedClients.filter(f=>f.id!==id);renderFixedClients();scheduleCloudSave();updateResults();toast('Cliente removido.')}
+}
+
+/* ============================================================
+   RESULTS
+============================================================ */
+const MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function setupResults(){
+  document.getElementById('prev-month').addEventListener('click',()=>{
+    resultsMonth--;if(resultsMonth<0){resultsMonth=11;resultsYear--}
+    updateResults();
+  });
+  document.getElementById('next-month').addEventListener('click',()=>{
+    resultsMonth++;if(resultsMonth>11){resultsMonth=0;resultsYear++}
+    updateResults();
+  });
+  document.getElementById('export-pdf-btn').addEventListener('click',exportPDF);
+  updateResults();
+}
+
+function updateResults(){
+  document.getElementById('results-month-label').textContent=`${MONTHS[resultsMonth]} ${resultsYear}`;
+  const mq=quotes.filter(q=>q.year===resultsYear&&q.month===resultsMonth);
+  const closed  =mq.filter(q=>q.status==='closed');
+  const analysis=mq.filter(q=>q.status==='analysis');
+  const rejected=mq.filter(q=>q.status==='rejected');
+  const total=mq.length;
+  const closedRev  =closed.reduce((s,q)=>s+q.price,0);
+  const analysisRev=analysis.reduce((s,q)=>s+q.price,0);
+  const rejectedRev=rejected.reduce((s,q)=>s+q.price,0);
+  const fixedRev   =fixedClients.reduce((s,f)=>s+f.monthlyTotal,0);
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-conversion').textContent=total?(Math.round(closed.length/total*100)+'%'):'0%';
+  document.getElementById('stat-closed').textContent=closed.length;
+  document.getElementById('stat-closed-revenue').textContent=fmt(closedRev);
+  document.getElementById('stat-analysis').textContent=analysis.length;
+  document.getElementById('stat-analysis-revenue').textContent=fmt(analysisRev);
+  document.getElementById('stat-rejected').textContent=rejected.length;
+  document.getElementById('stat-rejected-revenue').textContent=fmt(rejectedRev);
+  document.getElementById('stat-fixed-count').textContent=fixedClients.length;
+  document.getElementById('stat-fixed-revenue').textContent=fmt(fixedRev);
+  document.getElementById('stat-monthly-quote-rev').textContent=fmt(closedRev);
+  document.getElementById('stat-fixed-revenue-2').textContent=fmt(fixedRev);
+  document.getElementById('stat-monthly-total').textContent=fmt(closedRev+fixedRev);
+  const pct=(n,t)=>t?(Math.round(n/t*100)+'%'):'0%';
+  ['closed','analysis','rejected'].forEach(s=>{
+    const count={closed:closed.length,analysis:analysis.length,rejected:rejected.length}[s];
+    document.getElementById('pct-'+s).textContent=pct(count,total);
+    document.getElementById('progress-'+s).style.width=pct(count,total);
+  });
+  const fcDetail=document.getElementById('fc-detail-list');
+  fcDetail.innerHTML=fixedClients.length?fixedClients.map(fc=>`<div class="fc-detail-row"><span class="fc-detail-name">${fc.name}</span><span class="fc-detail-amount">${fmt(fc.monthlyTotal)}</span></div>`).join(''):'<p style="font-size:.8rem;color:var(--gray-400)">Sem clientes fixos.</p>';
+  // Yearly
+  const yq=quotes.filter(q=>q.year===resultsYear);
+  const yClosed=yq.filter(q=>q.status==='closed');
+  const yRev=yClosed.reduce((s,q)=>s+q.price,0);
+  const yFixed=fixedRev*12;
+  document.getElementById('yr-total').textContent=yq.length;
+  document.getElementById('yr-closed').textContent=yClosed.length;
+  document.getElementById('yr-revenue').textContent='R$ '+Math.round(yRev).toLocaleString('pt-BR');
+  document.getElementById('yr-fixed').textContent='R$ '+Math.round(yFixed).toLocaleString('pt-BR');
+  document.getElementById('yr-grand').textContent=fmt(yRev+yFixed);
+}
+
+/* ============================================================
+   CONFIG
+============================================================ */
+function setupConfig(){
+  const cfgIds=['cfg-base-rate','cfg-location','cfg-freelancer','cfg-basic-mult','cfg-inter-mult','cfg-adv-mult','cfg-motion','cfg-color','cfg-script','cfg-story','cfg-drone','cfg-audio','cfg-subs','cfg-multi'];
+  const keys   =['baseRate','locationCost','freelancerCost','basicMult','interMult','advMult','motionCost','colorCost','scriptCost','storyCost','droneCost','audioCost','subsCost','multiCost'];
+  const loadType=()=>{
+    const vt=document.getElementById('cfg-video-type').value;
+    const cfg=videoConfigs[vt]||DEFAULT_VIDEO_CONFIGS[vt];
+    cfgIds.forEach((id,i)=>document.getElementById(id).value=cfg[keys[i]]);
+    updateHud(cfg);
+  };
+  document.getElementById('cfg-video-type').addEventListener('change',loadType);
+  cfgIds.forEach((id,i)=>{
+    document.getElementById(id).addEventListener('input',()=>{
+      const vt=document.getElementById('cfg-video-type').value;
+      videoConfigs[vt][keys[i]]=parseFloat(document.getElementById(id).value)||0;
+      updateHud(videoConfigs[vt]);
+      calcPrice();
+      scheduleCloudSave();
+    });
+  });
+  document.getElementById('reset-configs-btn').addEventListener('click',async()=>{
+    const ok=await confirmModal('Restaurar Padrão','Isso vai resetar todas as configurações de preço para os valores padrão.');
+    if(ok){videoConfigs=JSON.parse(JSON.stringify(DEFAULT_VIDEO_CONFIGS));loadType();calcPrice();scheduleCloudSave();toast('Configurações restauradas!')}
+  });
+  // Professional data autosave
+  ['cfg-business','cfg-cnpj','cfg-phone','cfg-email-prof'].forEach(id=>{
+    document.getElementById(id).addEventListener('input',()=>{
+      professionalData={
+        business:document.getElementById('cfg-business').value,
+        cnpj:document.getElementById('cfg-cnpj').value,
+        phone:document.getElementById('cfg-phone').value,
+        email:document.getElementById('cfg-email-prof').value
+      };
+      scheduleCloudSave();
+    });
+  });
+  // Logo upload
+  document.getElementById('logo-upload-btn').addEventListener('click',()=>document.getElementById('logo-input').click());
+  document.getElementById('logo-input').addEventListener('change',function(){
+    const file=this.files[0];
+    if(!file)return;
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const preview=document.getElementById('logo-preview');
+      preview.classList.remove('hidden');
+      preview.querySelector('img').src=e.target.result;
+      professionalData.logo=e.target.result;
+      scheduleCloudSave();
+    };
+    reader.readAsDataURL(file);
+  });
+  loadType();
+}
+
+function updateHud(cfg){
+  const base=cfg.baseRate||0;
+  document.getElementById('cfg-rate-display').textContent=fmt(base);
+  document.getElementById('hud-base').style.width=Math.min(base/500*100,100)+'%';
+  document.getElementById('hud-base-val').textContent=base;
+  const em=cfg.interMult||1;
+  document.getElementById('hud-edit').style.width=Math.min((em-1)/2*100,100)+'%';
+  document.getElementById('hud-edit-val').textContent=em+'x';
+  const mc=cfg.motionCost||0;
+  document.getElementById('hud-motion').style.width=Math.min(mc/300*100,100)+'%';
+  document.getElementById('hud-motion-val').textContent=mc;
+}
+
+/* ============================================================
+   PDF EXPORT
+============================================================ */
+function exportPDF(){
+  if(typeof window.jspdf==='undefined'){toast('jsPDF não carregado.','error');return}
+  const{jsPDF}=window.jspdf;
+  const doc=new jsPDF();
+  const mq=quotes.filter(q=>q.year===resultsYear&&q.month===resultsMonth);
+  const closed=mq.filter(q=>q.status==='closed');
+  const fixedRev=fixedClients.reduce((s,f)=>s+f.monthlyTotal,0);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(18);
+  doc.text('VIDEOMAKER INTELIGENTE',20,20);
+  doc.setFontSize(12);
+  doc.setFont('helvetica','normal');
+  doc.text(`Relatório: ${MONTHS[resultsMonth]} ${resultsYear}`,20,30);
+  doc.line(20,34,190,34);
+  let y=42;
+  const line=(t,v,bold)=>{
+    doc.setFont('helvetica',bold?'bold':'normal');
+    doc.setFontSize(10);
+    doc.text(t,20,y);
+    doc.text(String(v),190,y,{align:'right'});
+    y+=7;
+  };
+  line('Total de Orçamentos',mq.length);
+  line('Contratos Fechados',closed.length);
+  line('Taxa de Conversão',(mq.length?Math.round(closed.length/mq.length*100):0)+'%');
+  line('Receita de Orçamentos',fmt(closed.reduce((s,q)=>s+q.price,0)));
+  line('Receita Fixa',fmt(fixedRev));
+  line('RECEITA TOTAL',fmt(closed.reduce((s,q)=>s+q.price,0)+fixedRev),true);
+  y+=5;doc.line(20,y,190,y);y+=8;
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Orçamentos do Mês',20,y);y+=8;
+  mq.forEach(q=>{
+    doc.setFont('helvetica','normal');doc.setFontSize(9);
+    doc.text(`${q.customerName} – ${q.projectName||''}`,20,y);
+    doc.text(`${fmt(q.price)} (${STATUS_LABELS[q.status]||q.status})`,190,y,{align:'right'});
+    y+=6;if(y>270){doc.addPage();y=20}
+  });
+  doc.save(`relatorio-${MONTHS[resultsMonth]}-${resultsYear}.pdf`);
+  toast('PDF exportado!');
+}
+
+// Enter key on auth inputs
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+    const fl=document.getElementById('form-login');
+    const fr=document.getElementById('form-register');
+    if(fl.style.display!=='none')doLogin();
+    else if(fr.style.display!=='none')doRegister();
+  }
+});
+</script>
+</body>
+</html>
